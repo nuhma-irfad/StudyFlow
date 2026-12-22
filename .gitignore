@@ -1,4 +1,9 @@
+# Java compiled files
 *.class
+
+# Saved application data
 *.dat
+
+# Build folders
 out/
 .dist/
