@@ -1,29 +1,24 @@
 
 public class Main {
 
-    // Method 1
-    public static void displayWelcome() {
-        System.out.println("========================");
-        System.out.println("     WELCOME TO STUDYFLOW");
-        System.out.println("========================");
-    }
-
-    // Method 2
-    public static void displayTasks() {
-        System.out.println("1. Study Java");
-        System.out.println("2. Revise Mathematics");
-        System.out.println("3. Complete assignment");
-    }
-
-    // Main method
     public static void main(String[] args) {
 
-        displayWelcome();
+        StudyTask task1 = new StudyTask(
+            "Learn Java OOP",
+            "Programming"
+        );
 
-        System.out.println("\nYour Study Tasks:");
+        StudyTask task2 = new StudyTask(
+            "Revise Calculus",
+            "Mathematics"
+        );
 
-        displayTasks();
+        System.out.println("===== STUDYFLOW =====");
 
-        System.out.println("\nKeep learning!");
+        task1.displayTask();
+
+        System.out.println();
+
+        task2.displayTask();
     }
 }
