@@ -1,435 +1,796 @@
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
 
 public class StudyFlowGUI extends JFrame {
 
-    // Theme colours
-    private final Color BACKGROUND = new Color(15, 23, 42);
-    private final Color PANEL = new Color(30, 41, 59);
-    private final Color ACCENT = new Color(45, 212, 191);
-    private final Color WHITE = new Color(241, 245, 249);
-    private final Color MUTED = new Color(148, 163, 184);
+    private final Color BG = new Color(255, 249, 246);
+    private final Color PANEL = new Color(255, 255, 255);
+    private final Color PANEL2 = new Color(241, 233, 255);
+    private final Color TEAL = new Color(143, 112, 202);
+    private final Color PURPLE = new Color(244, 166, 198);
+    private final Color WHITE = new Color(69, 57, 82);
+    private final Color MUTED = new Color(132, 119, 145);
 
-    // GUI components
-    private JTextField nameField;
-    private JTextField subjectField;
-    private JTextField deadlineField;
-    private JComboBox<String> priorityBox;
+    private final TaskManager manager = new TaskManager();
 
-    private DefaultTableModel tableModel;
-    private JLabel countLabel;
+    private CardLayout cardLayout;
+    private JPanel content;
+    private DefaultTableModel model;
+    private JTable table;
 
-    // Connect to existing backend
-    private TaskManager manager = new TaskManager();
+    private JTextField nameField, subjectField, deadlineField, searchField;
+    private JComboBox<String> priorityBox, filterBox;
+
+    private JLabel totalValue, completedValue, pendingValue, overdueValue;
+    private JLabel welcomeLabel;
+    private JProgressBar dashboardProgress;
+    private JPanel upcomingTasksPanel;
+
+    private ArrayList<Integer> visibleTaskIndices = new ArrayList<>();
 
     public StudyFlowGUI() {
-
-        setTitle("StudyFlow | Student Dashboard");
-        setSize(1050, 650);
-        setMinimumSize(new Dimension(850, 550));
+        setTitle("StudyFlow | Premium Student Workspace");
+        setSize(1200, 780);
+        setMinimumSize(new Dimension(1000, 650));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        JPanel root = new JPanel(new BorderLayout(20, 20));
-        root.setBackground(BACKGROUND);
-        root.setBorder(
-            BorderFactory.createEmptyBorder(25, 30, 25, 30)
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(BG);
+
+        root.add(createSidebar(), BorderLayout.WEST);
+
+        content = new JPanel();
+        cardLayout = new CardLayout();
+        content.setLayout(cardLayout);
+        content.setBackground(BG);
+
+        content.add(createDashboard(), "Dashboard");
+        content.add(createTasksPage(), "My Tasks");
+        content.add(createCalendarPage(), "Calendar");
+        content.add(createAnalyticsPage(), "Analytics");
+        content.add(createSettingsPage(), "Settings");
+
+        root.add(content, BorderLayout.CENTER);
+        setContentPane(root);
+
+        refreshAll();
+        showPage("Dashboard");
+    }
+
+    // SIDEBAR
+    private JPanel createSidebar() {
+        JPanel sidebar = new JPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setBackground(new Color(241, 233, 255));
+        sidebar.setBorder(
+            BorderFactory.createEmptyBorder(28, 16, 20, 16)
         );
+        sidebar.setPreferredSize(new Dimension(225, 0));
 
-        // HEADER
-        JPanel header = new JPanel(new BorderLayout());
-        header.setOpaque(false);
+        JLabel logo = new JLabel("✦ StudyFlow");
+        logo.setForeground(TEAL);
+        logo.setFont(new Font("SansSerif", Font.BOLD, 25));
+        sidebar.add(logo);
 
-        JLabel title = new JLabel("StudyFlow");
-        title.setFont(new Font("SansSerif", Font.BOLD, 32));
-        title.setForeground(ACCENT);
+        JLabel version = new JLabel("PREMIUM WORKSPACE");
+        version.setForeground(MUTED);
+        version.setFont(new Font("SansSerif", Font.BOLD, 9));
+        sidebar.add(version);
 
-        JLabel subtitle = new JLabel("YOUR PERSONAL STUDY SPACE");
-        subtitle.setFont(new Font("SansSerif", Font.PLAIN, 11));
-        subtitle.setForeground(MUTED);
+        sidebar.add(Box.createVerticalStrut(40));
+
+        addNavButton(sidebar, "⌂   Dashboard");
+        addNavButton(sidebar, "▤   My Tasks");
+        addNavButton(sidebar, "▦   Calendar");
+        addNavButton(sidebar, "◈   Analytics");
+
+        sidebar.add(Box.createVerticalGlue());
+
+        addNavButton(sidebar, "⚙   Settings");
+
+        JLabel footer = new JLabel("STUDYFLOW V4.0");
+        footer.setForeground(MUTED);
+        footer.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        sidebar.add(footer);
+
+        return sidebar;
+    }
+
+    private void addNavButton(JPanel sidebar, String text) {
+        JButton button = new JButton(text);
+        button.setMaximumSize(new Dimension(195, 46));
+        button.setAlignmentX(Component.LEFT_ALIGNMENT);
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        button.setBackground(new Color(241, 233, 255));
+        button.setForeground(WHITE);
+        button.setFont(new Font("SansSerif", Font.BOLD, 13));
+        button.setFocusPainted(false);
+        button.setBorder(
+            BorderFactory.createEmptyBorder(10, 12, 10, 8)
+        );
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+
+        button.addActionListener(e -> {
+            String page = text.substring(4).trim();
+            showPage(page);
+        });
+
+        sidebar.add(button);
+        sidebar.add(Box.createVerticalStrut(8));
+    }
+
+    private void showPage(String page) {
+        cardLayout.show(content, page);
+        refreshAll();
+    }
+
+    // GENERAL PAGE BUILDER
+    private JPanel createPage(String title, String subtitle) {
+        JPanel page = new JPanel(new BorderLayout(18, 18));
+        page.setBackground(BG);
+        page.setBorder(
+            BorderFactory.createEmptyBorder(28, 28, 25, 28)
+        );
 
         JPanel heading = new JPanel();
         heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
         heading.setOpaque(false);
-        heading.add(title);
-        heading.add(subtitle);
 
-        countLabel = new JLabel("0 TASKS");
-        countLabel.setForeground(ACCENT);
-        countLabel.setFont(new Font("SansSerif", Font.BOLD, 14));
+        JLabel titleLabel = new JLabel(title);
+        titleLabel.setForeground(WHITE);
+        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 29));
 
-        header.add(heading, BorderLayout.WEST);
-        header.add(countLabel, BorderLayout.EAST);
+        JLabel subLabel = new JLabel(subtitle);
+        subLabel.setForeground(MUTED);
+        subLabel.setFont(new Font("SansSerif", Font.PLAIN, 12));
 
-        root.add(header, BorderLayout.NORTH);
+        heading.add(titleLabel);
+        heading.add(Box.createVerticalStrut(5));
+        heading.add(subLabel);
 
-        // LEFT INPUT PANEL
-        JPanel form = new JPanel();
-        form.setLayout(new BoxLayout(form, BoxLayout.Y_AXIS));
+        page.add(heading, BorderLayout.NORTH);
+        return page;
+    }
+
+    // DASHBOARD
+    private JPanel createDashboard() {
+        JPanel page = createPage(
+            "Your workspace",
+            "A clearer view of your academic progress."
+        );
+
+        JPanel body = new JPanel();
+        body.setLayout(new BoxLayout(body, BoxLayout.Y_AXIS));
+        body.setOpaque(false);
+
+        JPanel welcome = new JPanel(new BorderLayout());
+        welcome.setBackground(PANEL);
+        welcome.setBorder(
+            BorderFactory.createEmptyBorder(22, 24, 22, 24)
+        );
+
+        JPanel welcomeText = new JPanel();
+        welcomeText.setOpaque(false);
+        welcomeText.setLayout(new BoxLayout(welcomeText, BoxLayout.Y_AXIS));
+
+        welcomeLabel = new JLabel("Welcome back!");
+        welcomeLabel.setForeground(TEAL);
+        welcomeLabel.setFont(new Font("SansSerif", Font.BOLD, 23));
+
+        JLabel welcomeSub = new JLabel(
+            "Make today count. One task at a time."
+        );
+        welcomeSub.setForeground(MUTED);
+
+        welcomeText.add(welcomeLabel);
+        welcomeText.add(Box.createVerticalStrut(8));
+        welcomeText.add(welcomeSub);
+
+        JButton goTasks = createButton("Open My Tasks", TEAL, Color.WHITE);
+        goTasks.setPreferredSize(new Dimension(150, 42));
+        goTasks.setMinimumSize(new Dimension(150, 42));
+        goTasks.addActionListener(e -> showPage("My Tasks"));
+
+        JPanel buttonHolder = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        buttonHolder.setOpaque(false);
+        buttonHolder.add(goTasks);
+
+        welcome.add(welcomeText, BorderLayout.WEST);
+        welcome.add(buttonHolder, BorderLayout.EAST);
+
+        body.add(welcome);
+        body.add(Box.createVerticalStrut(20));
+
+        JPanel stats = new JPanel(new GridLayout(1, 4, 12, 0));
+        stats.setOpaque(false);
+
+        totalValue = addStat(stats, "TOTAL TASKS", TEAL);
+        completedValue = addStat(stats, "COMPLETED", new Color(105, 184, 148));
+        pendingValue = addStat(stats, "PENDING", new Color(224, 166, 91));
+        overdueValue = addStat(stats, "OVERDUE", new Color(222, 133, 157));
+
+        body.add(stats);
+        body.add(Box.createVerticalStrut(20));
+
+        JPanel lower = new JPanel(new GridLayout(1, 2, 15, 0));
+        lower.setOpaque(false);
+
+        JPanel progress = createInfoPanel("Your progress");
+        progress.setLayout(new BoxLayout(progress, BoxLayout.Y_AXIS));
+
+        JLabel progressText = new JLabel("Task completion rate");
+        progressText.setForeground(MUTED);
+        progress.add(progressText);
+        progress.add(Box.createVerticalStrut(14));
+
+        dashboardProgress = new JProgressBar(0, 100);
+        dashboardProgress.setStringPainted(true);
+        dashboardProgress.setForeground(new Color(143, 112, 202));
+        dashboardProgress.setBackground(new Color(241, 233, 255));
+        dashboardProgress.setPreferredSize(new Dimension(300, 24));
+        dashboardProgress.setBorder(BorderFactory.createEmptyBorder());
+        progress.add(dashboardProgress);
+
+        JPanel upcoming = createInfoPanel("Upcoming deadlines");
+        upcoming.setLayout(new BoxLayout(upcoming, BoxLayout.Y_AXIS));
+        upcomingTasksPanel = upcoming;
+        JLabel upcomingText = new JLabel("Your next pending tasks");
+        upcomingText.setForeground(MUTED);
+        upcoming.add(upcomingText);
+        upcoming.add(Box.createVerticalStrut(8));
+
+        lower.add(progress);
+        lower.add(upcoming);
+
+        body.add(lower);
+
+        page.add(body, BorderLayout.CENTER);
+
+        // Store references for refreshing
+        page.putClientProperty("progressBar", dashboardProgress);
+        page.putClientProperty("upcomingPanel", upcomingTasksPanel);
+
+        return page;
+    }
+
+    private JLabel addStat(JPanel parent, String title, Color color) {
+        JPanel card = createInfoPanel(title);
+        JLabel value = new JLabel("0");
+        value.setFont(new Font("SansSerif", Font.BOLD, 30));
+        value.setForeground(color);
+        card.add(value);
+        parent.add(card);
+        return value;
+    }
+
+    private JPanel createInfoPanel(String title) {
+        JPanel panel = new JPanel();
+        panel.setBackground(PANEL);
+        panel.setBorder(
+            BorderFactory.createEmptyBorder(18, 18, 18, 18)
+        );
+        panel.setLayout(new BorderLayout(5, 12));
+
+        JLabel label = new JLabel(title);
+        label.setForeground(MUTED);
+        label.setFont(new Font("SansSerif", Font.BOLD, 12));
+
+        panel.add(label, BorderLayout.NORTH);
+        return panel;
+    }
+
+    // TASK PAGE
+    private JPanel createTasksPage() {
+        JPanel page = createPage(
+            "My Tasks",
+            "Organise your assignments, projects and study goals."
+        );
+
+        JPanel body = new JPanel(new BorderLayout(12, 12));
+        body.setOpaque(false);
+
+        JPanel form = new JPanel(new GridLayout(2, 4, 10, 8));
         form.setBackground(PANEL);
         form.setBorder(
-            BorderFactory.createEmptyBorder(22, 20, 22, 20)
+            BorderFactory.createEmptyBorder(15, 15, 15, 15)
         );
-        form.setPreferredSize(new Dimension(280, 0));
 
-        JLabel formTitle = new JLabel("Create a task");
-        formTitle.setFont(new Font("SansSerif", Font.BOLD, 21));
-        formTitle.setForeground(WHITE);
-        formTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-
-        form.add(formTitle);
-        form.add(Box.createVerticalStrut(25));
-
-        nameField = createField(form, "Task name");
-        subjectField = createField(form, "Subject");
-        deadlineField = createField(form, "Deadline (YYYY-MM-DD)");
-
-        addLabel(form, "Priority");
+        nameField = new JTextField();
+        subjectField = new JTextField();
+        deadlineField = new JTextField();
 
         priorityBox = new JComboBox<>(
             new String[]{"High", "Medium", "Low"}
         );
 
-        priorityBox.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 42)
+        styleInput(nameField);
+        styleInput(subjectField);
+        styleInput(deadlineField);
+        styleCombo(priorityBox);
+
+        form.add(createFieldPanel("Task name", nameField));
+        form.add(createFieldPanel("Subject", subjectField));
+        form.add(createFieldPanel("Deadline (YYYY-MM-DD)", deadlineField));
+        form.add(createFieldPanel("Priority", priorityBox));
+
+        JButton add = createButton("+ Add Task", TEAL, WHITE);
+        add.addActionListener(e -> addTask());
+
+        form.add(add);
+        form.add(new JLabel());
+        form.add(new JLabel());
+        form.add(new JLabel());
+
+        body.add(form, BorderLayout.NORTH);
+
+        JPanel tableArea = new JPanel(new BorderLayout(10, 10));
+        tableArea.setOpaque(false);
+
+        JPanel toolbar = new JPanel(new BorderLayout(10, 0));
+        toolbar.setOpaque(false);
+
+        searchField = new JTextField();
+        searchField.setPreferredSize(new Dimension(240, 36));
+        searchField.setToolTipText("Search tasks");
+        styleInput(searchField);
+
+        filterBox = new JComboBox<>(
+            new String[]{"All Tasks", "Pending", "Completed", "Overdue"}
         );
-        priorityBox.setBackground(BACKGROUND);
-        priorityBox.setForeground(WHITE);
-        priorityBox.setFont(
-            new Font("SansSerif", Font.PLAIN, 14)
-        );
+        styleCombo(filterBox);
 
-        form.add(priorityBox);
-        form.add(Box.createVerticalStrut(25));
+        toolbar.add(searchField, BorderLayout.CENTER);
+        toolbar.add(filterBox, BorderLayout.EAST);
 
-        JButton addButton = createButton(
-            "+ Add Task", ACCENT, BACKGROUND
-        );
+        tableArea.add(toolbar, BorderLayout.NORTH);
 
-        addButton.addActionListener(e -> addTask());
-        form.add(addButton);
-
-        // RIGHT TASK PANEL
-        JPanel tablePanel = new JPanel(
-            new BorderLayout(10, 15)
-        );
-
-        tablePanel.setBackground(PANEL);
-        tablePanel.setBorder(
-            BorderFactory.createEmptyBorder(20, 20, 20, 20)
-        );
-
-        JLabel tableTitle = new JLabel("My Tasks");
-        tableTitle.setFont(
-            new Font("SansSerif", Font.BOLD, 21)
-        );
-        tableTitle.setForeground(WHITE);
-
-        tablePanel.add(tableTitle, BorderLayout.NORTH);
-
-        // TABLE MODEL
-        tableModel = new DefaultTableModel(
-            new String[]{
-                "TASK", "SUBJECT", "DEADLINE", "PRIORITY", "STATUS"
-            }, 0
+        model = new DefaultTableModel(
+            new String[]{"TASK", "SUBJECT", "DEADLINE", "PRIORITY", "STATUS"}, 0
         ) {
-            @Override
-            public boolean isCellEditable(int row, int column) {
+            public boolean isCellEditable(int r, int c) {
                 return false;
             }
         };
 
-        // Load saved tasks
-        loadTasksIntoTable();
+        table = new JTable(model);
+        table.setRowHeight(39);
+        table.setBackground(PANEL);
+        table.setForeground(WHITE);
+        table.setSelectionBackground(PANEL2);
+        table.setSelectionForeground(TEAL);
+        table.setGridColor(new Color(232, 224, 239));
+        table.setFont(new Font("SansSerif", Font.PLAIN, 13));
 
-        JTable taskTable = new JTable(tableModel);
-
-        taskTable.setRowHeight(42);
-        taskTable.setFont(
-            new Font("SansSerif", Font.PLAIN, 13)
-        );
-        taskTable.setForeground(WHITE);
-        taskTable.setBackground(PANEL);
-        taskTable.setGridColor(new Color(51, 65, 85));
-        taskTable.setSelectionBackground(
-            new Color(51, 65, 85)
-        );
-        taskTable.setSelectionForeground(ACCENT);
-        taskTable.setShowVerticalLines(false);
-
-        taskTable.getTableHeader().setBackground(BACKGROUND);
-        taskTable.getTableHeader().setForeground(ACCENT);
-        taskTable.getTableHeader().setFont(
+        table.getTableHeader().setBackground(new Color(241, 233, 255));
+        table.getTableHeader().setForeground(TEAL);
+        table.getTableHeader().setFont(
             new Font("SansSerif", Font.BOLD, 12)
         );
-        taskTable.getTableHeader().setPreferredSize(
-            new Dimension(0, 40)
-        );
 
-        DefaultTableCellRenderer centerRenderer =
-            new DefaultTableCellRenderer();
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        scroll.getViewport().setBackground(PANEL);
 
-        centerRenderer.setHorizontalAlignment(JLabel.CENTER);
+        tableArea.add(scroll, BorderLayout.CENTER);
 
-        for (int i = 2; i < 5; i++) {
-            taskTable.getColumnModel()
-                .getColumn(i)
-                .setCellRenderer(centerRenderer);
-        }
-
-        JScrollPane scrollPane = new JScrollPane(taskTable);
-        scrollPane.setBorder(BorderFactory.createEmptyBorder());
-        scrollPane.getViewport().setBackground(PANEL);
-
-        tablePanel.add(scrollPane, BorderLayout.CENTER);
-
-        // ACTION BUTTONS
         JPanel actions = new JPanel(
-            new FlowLayout(FlowLayout.RIGHT, 10, 0)
+            new FlowLayout(FlowLayout.RIGHT, 8, 0)
         );
         actions.setOpaque(false);
 
-        JButton completeButton = createButton(
-            "Complete", ACCENT, BACKGROUND
+        JButton complete = createButton("Complete", TEAL, WHITE);
+        JButton delete = createButton(
+            "Delete", new Color(222, 133, 157), WHITE
         );
 
-        JButton deleteButton = createButton(
-            "Delete", new Color(248, 113, 113), BACKGROUND
-        );
+        complete.addActionListener(e -> completeTask());
+        delete.addActionListener(e -> deleteTask());
 
-        // Complete selected task
-        completeButton.addActionListener(e -> {
+        actions.add(complete);
+        actions.add(delete);
 
-            int row = taskTable.getSelectedRow();
+        tableArea.add(actions, BorderLayout.SOUTH);
+        body.add(tableArea, BorderLayout.CENTER);
 
-            if (row >= 0) {
-                manager.completeTask(row + 1);
-                refreshTable();
-            } else {
-                JOptionPane.showMessageDialog(
-                    this, "Select a task first."
-                );
+        page.add(body, BorderLayout.CENTER);
+
+        searchField.getDocument().addDocumentListener(
+            new DocumentListener() {
+                public void insertUpdate(DocumentEvent e) {
+                    refreshTaskTable();
+                }
+                public void removeUpdate(DocumentEvent e) {
+                    refreshTaskTable();
+                }
+                public void changedUpdate(DocumentEvent e) {
+                    refreshTaskTable();
+                }
             }
-        });
-
-        // Delete selected task
-        deleteButton.addActionListener(e -> {
-
-            int row = taskTable.getSelectedRow();
-
-            if (row >= 0) {
-                manager.deleteTask(row + 1);
-                refreshTable();
-            } else {
-                JOptionPane.showMessageDialog(
-                    this, "Select a task first."
-                );
-            }
-        });
-
-        actions.add(completeButton);
-        actions.add(deleteButton);
-
-        tablePanel.add(actions, BorderLayout.SOUTH);
-
-        // COMBINE PANELS
-        JPanel content = new JPanel(
-            new BorderLayout(20, 0)
         );
 
-        content.setOpaque(false);
-        content.add(form, BorderLayout.WEST);
-        content.add(tablePanel, BorderLayout.CENTER);
+        filterBox.addActionListener(e -> refreshTaskTable());
 
-        root.add(content, BorderLayout.CENTER);
-
-        // FOOTER
-        JLabel footer = new JLabel(
-            "Stay organised. Keep progressing."
-        );
-
-        footer.setForeground(MUTED);
-        footer.setFont(
-            new Font("SansSerif", Font.ITALIC, 12)
-        );
-
-        root.add(footer, BorderLayout.SOUTH);
-
-        setContentPane(root);
+        return page;
     }
 
-    // CREATE INPUT FIELDS
-    private JTextField createField(
-        JPanel panel, String label
-    ) {
+    private JPanel createFieldPanel(String title, JComponent field) {
+        JPanel panel = new JPanel(new BorderLayout(0, 6));
+        panel.setOpaque(false);
 
-        addLabel(panel, label);
+        JLabel label = new JLabel(title);
+        label.setForeground(MUTED);
+        label.setFont(new Font("SansSerif", Font.BOLD, 11));
 
-        JTextField field = new JTextField();
+        panel.add(label, BorderLayout.NORTH);
+        panel.add(field, BorderLayout.CENTER);
+        return panel;
+    }
 
-        field.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 42)
-        );
-
-        field.setBackground(BACKGROUND);
+    private void styleInput(JTextField field) {
+        field.setBackground(Color.WHITE);
         field.setForeground(WHITE);
-        field.setCaretColor(ACCENT);
-        field.setFont(
-            new Font("SansSerif", Font.PLAIN, 14)
-        );
-
+        field.setCaretColor(TEAL);
+        field.setFont(new Font("SansSerif", Font.PLAIN, 13));
         field.setBorder(
             BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(
-                    new Color(71, 85, 105)
-                ),
-                BorderFactory.createEmptyBorder(8, 10, 8, 10)
+                BorderFactory.createLineBorder(new Color(222, 211, 234)),
+                BorderFactory.createEmptyBorder(7, 9, 7, 9)
             )
         );
-
-        panel.add(field);
-        panel.add(Box.createVerticalStrut(15));
-
-        return field;
     }
 
-    // CREATE LABELS
-    private void addLabel(JPanel panel, String text) {
+    private void styleCombo(JComboBox<String> box) {
+        box.setBackground(Color.WHITE);
+        box.setForeground(WHITE);
+        box.setFont(new Font("SansSerif", Font.PLAIN, 13));
+    }
 
-        JLabel label = new JLabel(text);
-
-        label.setForeground(MUTED);
-        label.setFont(
-            new Font("SansSerif", Font.BOLD, 12)
+    // CALENDAR
+    private JPanel createCalendarPage() {
+        JPanel page = createPage(
+            "Calendar",
+            "See your upcoming academic deadlines."
         );
-        label.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        panel.add(label);
-        panel.add(Box.createVerticalStrut(7));
+        JPanel calendar = createInfoPanel("Upcoming tasks");
+        calendar.setLayout(new BoxLayout(calendar, BoxLayout.Y_AXIS));
+
+        page.add(calendar, BorderLayout.CENTER);
+        page.putClientProperty("calendarPanel", calendar);
+
+        return page;
     }
 
-    // CREATE BUTTONS
-    private JButton createButton(
-        String text, Color bg, Color fg
-    ) {
+    // ANALYTICS
+    private JPanel createAnalyticsPage() {
+        JPanel page = createPage(
+            "Analytics",
+            "Understand your progress and productivity."
+        );
 
+        JPanel body = new JPanel(new GridLayout(2, 2, 15, 15));
+        body.setOpaque(false);
+
+        body.add(createInfoPanel("Total tasks"));
+        body.add(createInfoPanel("Completed tasks"));
+        body.add(createInfoPanel("Pending tasks"));
+        body.add(createInfoPanel("Overdue tasks"));
+
+        page.add(body, BorderLayout.CENTER);
+        page.putClientProperty("analyticsPanel", body);
+
+        return page;
+    }
+
+    // SETTINGS
+    private JPanel createSettingsPage() {
+        JPanel page = createPage(
+            "Settings",
+            "StudyFlow application information."
+        );
+
+        JPanel info = createInfoPanel("About StudyFlow");
+        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+
+        JLabel app = new JLabel("StudyFlow Premium Edition");
+        app.setForeground(TEAL);
+        app.setFont(new Font("SansSerif", Font.BOLD, 22));
+
+        JLabel description = new JLabel(
+            "A Java desktop productivity application for students."
+        );
+        description.setForeground(WHITE);
+
+        JLabel technology = new JLabel(
+            "Built with Java, Swing, OOP and file serialization."
+        );
+        technology.setForeground(MUTED);
+
+        info.add(app);
+        info.add(Box.createVerticalStrut(15));
+        info.add(description);
+        info.add(Box.createVerticalStrut(10));
+        info.add(technology);
+
+        page.add(info, BorderLayout.CENTER);
+        return page;
+    }
+
+    // BUTTON
+    private JButton createButton(String text, Color bg, Color fg) {
         JButton button = new JButton(text);
-
         button.setBackground(bg);
         button.setForeground(fg);
-        button.setFont(
-            new Font("SansSerif", Font.BOLD, 13)
-        );
+        button.setFont(new Font("SansSerif", Font.BOLD, 12));
         button.setFocusPainted(false);
         button.setBorderPainted(false);
-        button.setCursor(
-            new Cursor(Cursor.HAND_CURSOR)
-        );
-        button.setPreferredSize(
-            new Dimension(130, 42)
-        );
-
+        button.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        button.setPreferredSize(new Dimension(125, 38));
         return button;
     }
 
     // ADD TASK
     private void addTask() {
-
         String name = nameField.getText().trim();
         String subject = subjectField.getText().trim();
-        String deadline = deadlineField.getText().trim();
+        String date = deadlineField.getText().trim();
+        String priority = (String) priorityBox.getSelectedItem();
 
-        String priority =
-            (String) priorityBox.getSelectedItem();
-
-        if (name.isEmpty() ||
-            subject.isEmpty() ||
-            deadline.isEmpty()) {
-
+        if (name.isEmpty() || subject.isEmpty() || date.isEmpty()) {
             JOptionPane.showMessageDialog(
-                this, "Please complete all fields."
+                this, "Please complete all task fields."
             );
             return;
         }
 
         try {
-            LocalDate.parse(deadline);
+            LocalDate.parse(date);
         } catch (Exception e) {
-
             JOptionPane.showMessageDialog(
-                this, "Enter a valid date: YYYY-MM-DD"
+                this, "Enter a valid date in YYYY-MM-DD format."
             );
             return;
         }
 
-        manager.addTask(
-            name, subject, deadline, priority
-        );
-
-        refreshTable();
+        manager.addTask(name, subject, date, priority);
 
         nameField.setText("");
         subjectField.setText("");
         deadlineField.setText("");
+
+        refreshAll();
+        JOptionPane.showMessageDialog(this, "Task added successfully!");
     }
 
-    // LOAD SAVED TASKS
-    private void loadTasksIntoTable() {
-        refreshTable();
-    }
+    // TASK FILTERING AND SEARCH
+    private void refreshTaskTable() {
+        if (model == null) return;
 
-    // REFRESH TABLE
-    private void refreshTable() {
+        model.setRowCount(0);
+        visibleTaskIndices.clear();
 
-        tableModel.setRowCount(0);
+        String search = searchField.getText().trim().toLowerCase();
+        String filter = (String) filterBox.getSelectedItem();
 
-        for (StudyTask task : manager.getTasks()) {
+        for (int i = 0; i < manager.getTasks().size(); i++) {
+            StudyTask task = manager.getTasks().get(i);
 
+            boolean overdue = isOverdue(task);
             String status = task.isCompleted()
                 ? "Completed"
-                : "Pending";
+                : overdue ? "OVERDUE" : "Pending";
 
-            if (!task.isCompleted()) {
+            boolean filterMatch =
+                filter.equals("All Tasks")
+                || (filter.equals("Completed") && task.isCompleted())
+                || (filter.equals("Pending")
+                    && !task.isCompleted() && !overdue)
+                || (filter.equals("Overdue") && overdue);
 
-                if (LocalDate.parse(task.getDeadline())
-                    .isBefore(LocalDate.now())) {
+            boolean searchMatch =
+                task.getTaskName().toLowerCase().contains(search)
+                || task.getSubject().toLowerCase().contains(search);
 
-                    status = "OVERDUE";
-                }
+            if (filterMatch && searchMatch) {
+                visibleTaskIndices.add(i);
+
+                model.addRow(new Object[]{
+                    task.getTaskName(),
+                    task.getSubject(),
+                    task.getDeadline(),
+                    task.getPriority(),
+                    status
+                });
             }
+        }
+    }
 
-            tableModel.addRow(new Object[]{
-                task.getTaskName(),
-                task.getSubject(),
-                task.getDeadline(),
-                task.getPriority(),
-                status
-            });
+    private boolean isOverdue(StudyTask task) {
+        if (task.isCompleted()) return false;
+
+        try {
+            return LocalDate.parse(task.getDeadline())
+                .isBefore(LocalDate.now());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private int selectedBackendIndex() {
+        int row = table.getSelectedRow();
+        if (row < 0) return -1;
+
+        int modelRow = table.convertRowIndexToModel(row);
+        return visibleTaskIndices.get(modelRow);
+    }
+
+    // COMPLETE TASK
+    private void completeTask() {
+        int index = selectedBackendIndex();
+
+        if (index < 0) {
+            JOptionPane.showMessageDialog(this, "Select a task first.");
+            return;
         }
 
-        updateCount();
+        if (manager.getTasks().get(index).isCompleted()) {
+            JOptionPane.showMessageDialog(this, "Already completed.");
+            return;
+        }
+
+        manager.completeTask(index + 1);
+        refreshAll();
     }
 
-    // UPDATE TASK COUNTER
-    private void updateCount() {
+    // DELETE TASK
+    private void deleteTask() {
+        int index = selectedBackendIndex();
 
-        countLabel.setText(
-            tableModel.getRowCount() + " TASKS"
+        if (index < 0) {
+            JOptionPane.showMessageDialog(this, "Select a task first.");
+            return;
+        }
+
+        int choice = JOptionPane.showConfirmDialog(
+            this,
+            "Delete this task permanently?",
+            "Confirm deletion",
+            JOptionPane.YES_NO_OPTION
         );
+
+        if (choice == JOptionPane.YES_OPTION) {
+            manager.deleteTask(index + 1);
+            refreshAll();
+        }
     }
 
-    // APPLICATION ENTRY POINT
+    // REFRESH EVERYTHING
+    private void refreshAll() {
+        refreshTaskTable();
+        refreshStatistics();
+        refreshCalendar();
+    }
+
+    private void refreshStatistics() {
+        if (totalValue == null) return;
+
+        int total = manager.getTasks().size();
+        int completed = 0;
+        int pending = 0;
+        int overdue = 0;
+
+        for (StudyTask task : manager.getTasks()) {
+            if (task.isCompleted()) completed++;
+            else if (isOverdue(task)) overdue++;
+            else pending++;
+        }
+
+        totalValue.setText(String.valueOf(total));
+        completedValue.setText(String.valueOf(completed));
+        pendingValue.setText(String.valueOf(pending));
+        overdueValue.setText(String.valueOf(overdue));
+
+        if (dashboardProgress != null) {
+            int rate = total == 0 ? 0 : (int) Math.round(completed * 100.0 / total);
+            dashboardProgress.setValue(rate);
+            dashboardProgress.setString(rate + "% completed");
+        }
+        refreshUpcomingTasks();
+    }
+
+    private void refreshUpcomingTasks() {
+        if (upcomingTasksPanel == null) return;
+
+        // Keep the heading and replace only the task entries.
+        while (upcomingTasksPanel.getComponentCount() > 2) {
+            upcomingTasksPanel.remove(2);
+        }
+
+        ArrayList<StudyTask> upcoming = new ArrayList<>();
+        for (StudyTask task : manager.getTasks()) {
+            if (!task.isCompleted()) upcoming.add(task);
+        }
+        upcoming.sort((a, b) -> a.getDeadline().compareTo(b.getDeadline()));
+
+        if (upcoming.isEmpty()) {
+            JLabel empty = new JLabel("No upcoming tasks yet.");
+            empty.setForeground(MUTED);
+            upcomingTasksPanel.add(empty);
+        } else {
+            int count = Math.min(3, upcoming.size());
+            for (int i = 0; i < count; i++) {
+                StudyTask task = upcoming.get(i);
+                JLabel item = new JLabel("•  " + task.getDeadline() + "   " + task.getTaskName());
+                item.setForeground(WHITE);
+                item.setFont(new Font("SansSerif", Font.PLAIN, 12));
+                item.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
+                upcomingTasksPanel.add(item);
+            }
+        }
+        upcomingTasksPanel.revalidate();
+        upcomingTasksPanel.repaint();
+    }
+
+    private void refreshCalendar() {
+        // Calendar page is refreshed when opened.
+        Component[] pages = content.getComponents();
+
+        for (Component component : pages) {
+            if (component instanceof JPanel page
+                && page.getClientProperty("calendarPanel") instanceof JPanel panel) {
+
+                panel.removeAll();
+
+                ArrayList<StudyTask> upcoming = new ArrayList<>();
+
+                for (StudyTask task : manager.getTasks()) {
+                    if (!task.isCompleted()) upcoming.add(task);
+                }
+
+                upcoming.sort((a, b) ->
+                    a.getDeadline().compareTo(b.getDeadline())
+                );
+
+                if (upcoming.isEmpty()) {
+                    addCalendarLabel(panel, "No pending deadlines.");
+                } else {
+                    for (StudyTask task : upcoming) {
+                        addCalendarLabel(
+                            panel,
+                            task.getDeadline() + "   |   "
+                            + task.getTaskName() + "   |   "
+                            + task.getPriority()
+                        );
+                    }
+                }
+
+                panel.revalidate();
+                panel.repaint();
+            }
+        }
+    }
+
+    private void addCalendarLabel(JPanel panel, String text) {
+        JLabel label = new JLabel(text);
+        label.setForeground(WHITE);
+        label.setBorder(
+            BorderFactory.createEmptyBorder(8, 0, 8, 0)
+        );
+        panel.add(label);
+    }
+
     public static void main(String[] args) {
-
         SwingUtilities.invokeLater(() -> {
-
             StudyFlowGUI app = new StudyFlowGUI();
             app.setVisible(true);
-
         });
     }
 }
