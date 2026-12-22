@@ -10,11 +10,11 @@ import java.util.ArrayList;
 
 public class StudyFlowGUI extends JFrame {
 
-    private final Color BG = new Color(255, 249, 246);
-    private final Color PANEL = new Color(255, 255, 255);
-    private final Color PANEL2 = new Color(241, 233, 255);
-    private final Color TEAL = new Color(143, 112, 202);
-    private final Color PURPLE = new Color(244, 166, 198);
+    private final Color BG = new Color(255, 248, 205); // buttery pastel yellow
+    private final Color PANEL = new Color(255, 255, 247); // warm white cards
+    private final Color PANEL2 = new Color(255, 224, 235); // soft pink selection
+    private final Color TEAL = new Color(232, 184, 91); // lavender accent
+    private final Color PURPLE = new Color(244, 166, 198); // pastel pink
     private final Color WHITE = new Color(69, 57, 82);
     private final Color MUTED = new Color(132, 119, 145);
 
@@ -69,7 +69,7 @@ public class StudyFlowGUI extends JFrame {
     private JPanel createSidebar() {
         JPanel sidebar = new JPanel();
         sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
-        sidebar.setBackground(new Color(241, 233, 255));
+        sidebar.setBackground(new Color(255, 235, 153));
         sidebar.setBorder(
             BorderFactory.createEmptyBorder(28, 16, 20, 16)
         );
@@ -96,7 +96,7 @@ public class StudyFlowGUI extends JFrame {
 
         addNavButton(sidebar, "⚙   Settings");
 
-        JLabel footer = new JLabel("STUDYFLOW V4.0");
+        JLabel footer = new JLabel("STUDYFLOW V4.2");
         footer.setForeground(MUTED);
         footer.setFont(new Font("SansSerif", Font.PLAIN, 10));
         sidebar.add(footer);
@@ -109,7 +109,7 @@ public class StudyFlowGUI extends JFrame {
         button.setMaximumSize(new Dimension(195, 46));
         button.setAlignmentX(Component.LEFT_ALIGNMENT);
         button.setHorizontalAlignment(SwingConstants.LEFT);
-        button.setBackground(new Color(241, 233, 255));
+        button.setBackground(new Color(255, 235, 153));
         button.setForeground(WHITE);
         button.setFont(new Font("SansSerif", Font.BOLD, 13));
         button.setFocusPainted(false);
@@ -172,7 +172,7 @@ public class StudyFlowGUI extends JFrame {
         body.setOpaque(false);
 
         JPanel welcome = new JPanel(new BorderLayout());
-        welcome.setBackground(PANEL);
+        welcome.setBackground(new Color(255, 229, 238));
         welcome.setBorder(
             BorderFactory.createEmptyBorder(22, 24, 22, 24)
         );
@@ -194,7 +194,7 @@ public class StudyFlowGUI extends JFrame {
         welcomeText.add(Box.createVerticalStrut(8));
         welcomeText.add(welcomeSub);
 
-        JButton goTasks = createButton("Open My Tasks", TEAL, Color.WHITE);
+        JButton goTasks = createButton("Open My Tasks", new Color(244, 166, 198), new Color(69, 57, 82));
         goTasks.setPreferredSize(new Dimension(150, 42));
         goTasks.setMinimumSize(new Dimension(150, 42));
         goTasks.addActionListener(e -> showPage("My Tasks"));
@@ -213,9 +213,9 @@ public class StudyFlowGUI extends JFrame {
         stats.setOpaque(false);
 
         totalValue = addStat(stats, "TOTAL TASKS", TEAL);
-        completedValue = addStat(stats, "COMPLETED", new Color(105, 184, 148));
+        completedValue = addStat(stats, "COMPLETED", new Color(91, 190, 139));
         pendingValue = addStat(stats, "PENDING", new Color(224, 166, 91));
-        overdueValue = addStat(stats, "OVERDUE", new Color(222, 133, 157));
+        overdueValue = addStat(stats, "OVERDUE", new Color(239, 139, 174));
 
         body.add(stats);
         body.add(Box.createVerticalStrut(20));
@@ -233,8 +233,8 @@ public class StudyFlowGUI extends JFrame {
 
         dashboardProgress = new JProgressBar(0, 100);
         dashboardProgress.setStringPainted(true);
-        dashboardProgress.setForeground(new Color(143, 112, 202));
-        dashboardProgress.setBackground(new Color(241, 233, 255));
+        dashboardProgress.setForeground(new Color(232, 184, 91));
+        dashboardProgress.setBackground(new Color(255, 239, 177));
         dashboardProgress.setPreferredSize(new Dimension(300, 24));
         dashboardProgress.setBorder(BorderFactory.createEmptyBorder());
         progress.add(dashboardProgress);
@@ -321,7 +321,7 @@ public class StudyFlowGUI extends JFrame {
         form.add(createFieldPanel("Deadline (YYYY-MM-DD)", deadlineField));
         form.add(createFieldPanel("Priority", priorityBox));
 
-        JButton add = createButton("+ Add Task", TEAL, WHITE);
+        JButton add = createButton("+ Add Task", new Color(244, 166, 198), WHITE);
         add.addActionListener(e -> addTask());
 
         form.add(add);
@@ -366,10 +366,10 @@ public class StudyFlowGUI extends JFrame {
         table.setForeground(WHITE);
         table.setSelectionBackground(PANEL2);
         table.setSelectionForeground(TEAL);
-        table.setGridColor(new Color(232, 224, 239));
+        table.setGridColor(new Color(246, 202, 218));
         table.setFont(new Font("SansSerif", Font.PLAIN, 13));
 
-        table.getTableHeader().setBackground(new Color(241, 233, 255));
+        table.getTableHeader().setBackground(new Color(255, 239, 177));
         table.getTableHeader().setForeground(TEAL);
         table.getTableHeader().setFont(
             new Font("SansSerif", Font.BOLD, 12)
@@ -386,9 +386,9 @@ public class StudyFlowGUI extends JFrame {
         );
         actions.setOpaque(false);
 
-        JButton complete = createButton("Complete", TEAL, WHITE);
+        JButton complete = createButton("Complete", new Color(139, 205, 166), new Color(48, 83, 65));
         JButton delete = createButton(
-            "Delete", new Color(222, 133, 157), WHITE
+            "Delete", new Color(239, 139, 174), WHITE
         );
 
         complete.addActionListener(e -> completeTask());
@@ -441,7 +441,7 @@ public class StudyFlowGUI extends JFrame {
         field.setFont(new Font("SansSerif", Font.PLAIN, 13));
         field.setBorder(
             BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(new Color(222, 211, 234)),
+                BorderFactory.createLineBorder(new Color(244, 190, 210)),
                 BorderFactory.createEmptyBorder(7, 9, 7, 9)
             )
         );
