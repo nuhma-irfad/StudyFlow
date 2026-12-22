@@ -28,8 +28,7 @@ public class StudyTask {
     }
 
     public void displayTask() {
-        System.out.println("Task: " + taskName);
-        System.out.println("Subject: " + subject);
-        System.out.println("Completed: " + completed);
+        String status = completed ? "Completed" : "Pending";
+        System.out.println(taskName + " | " + subject + " | " + status);
     }
 }
