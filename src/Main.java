@@ -13,6 +13,8 @@ public class Main {
             "Mathematics"
         );
 
+        task1.markCompleted();
+
         System.out.println("===== STUDYFLOW =====");
 
         task1.displayTask();
