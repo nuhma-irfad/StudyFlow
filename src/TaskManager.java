@@ -109,4 +109,7 @@ private int getPriorityValue(String priority) {
         default: return 4;
     }
 }
+public ArrayList<StudyTask> getTasks() {
+    return tasks;
+}
 }
