@@ -1,13 +1,20 @@
+import java.io.Serializable;
 
-public class StudyTask {
+public class StudyTask implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     private String taskName;
     private String subject;
+    private String deadline;
+    private String priority;
     private boolean completed;
 
-    public StudyTask(String taskName, String subject) {
+    public StudyTask(String taskName, String subject,
+                     String deadline, String priority) {
         this.taskName = taskName;
         this.subject = subject;
+        this.deadline = deadline;
+        this.priority = priority;
         this.completed = false;
     }
 
@@ -19,6 +26,14 @@ public class StudyTask {
         return subject;
     }
 
+    public String getDeadline() {
+        return deadline;
+    }
+
+    public String getPriority() {
+        return priority;
+    }
+
     public boolean isCompleted() {
         return completed;
     }
@@ -28,7 +43,22 @@ public class StudyTask {
     }
 
     public void displayTask() {
-        String status = completed ? "Completed" : "Pending";
-        System.out.println(taskName + " | " + subject + " | " + status);
+    String status = completed ? "Completed" : "Pending";
+
+    if (!completed) {
+        java.time.LocalDate dueDate =
+            java.time.LocalDate.parse(deadline);
+
+        if (dueDate.isBefore(java.time.LocalDate.now())) {
+            status = "OVERDUE";
+        }
     }
+
+    System.out.println(
+        taskName + " | " + subject +
+        " | Due: " + deadline +
+        " | Priority: " + priority +
+        " | " + status
+    );
+}
 }
