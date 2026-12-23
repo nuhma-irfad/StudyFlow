@@ -27,8 +27,17 @@ Alternatively, download and double-click [`Run StudyFlow.bat`](https://raw.githu
 
 ## 🎨 Application Preview
 
-_Add screenshots of your dashboard and task manager to the `screenshots/` folder._
+### Dashboard
+![StudyFlow Dashboard](screenshots/display.png)
 
+### My Tasks
+![StudyFlow Task Manager](screenshots/task-manager.png)
+
+### Calendar
+![StudyFlow Calendar](screenshots/calendar.png)
+
+### Analytics
+![StudyFlow Analytics](screenshots/analytics.png)
 ## 🛠️ Built With
 
 - Java
